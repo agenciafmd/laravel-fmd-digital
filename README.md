@@ -8,7 +8,7 @@
 ## Instalação
 
 ```bash
-composer require agenciafmd/laravel-fmd-digital:dev-master
+sail composer require agenciafmd/laravel-fmd-digital:v12.x-dev
 ```
 
 ## Configuração
