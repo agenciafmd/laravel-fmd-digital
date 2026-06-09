@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Agenciafmd\FmdDigital\Jobs;
 
+use Exception;
 use GuzzleHttp\Client;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\MessageFormatter;
@@ -9,18 +12,21 @@ use GuzzleHttp\Middleware;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Mail\Message;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Monolog\Handler\StreamHandler;
 use Monolog\Logger;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Mail\Message;
+use Throwable;
 
-class SendConversionsToFmdDigitalWebhook implements ShouldQueue
+final class SendConversionsToFmdDigitalWebhook implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
-
-    protected array $data;
+    use Dispatchable;
+    use InteractsWithQueue;
+    use Queueable;
+    use SerializesModels;
 
     /**
      * The number of times the job may be attempted.
@@ -36,14 +42,11 @@ class SendConversionsToFmdDigitalWebhook implements ShouldQueue
      */
     public $retryAfter = 60;
 
-    public function __construct(array $data = [])
-    {
-        $this->data = $data;
-    }
+    public function __construct(protected array $data = []) {}
 
     public function handle(): void
     {
-        if (!config('laravel-fmd-digital.webhook')) {
+        if (! config('laravel-fmd-digital.webhook')) {
             return;
         }
 
@@ -59,22 +62,22 @@ class SendConversionsToFmdDigitalWebhook implements ShouldQueue
             ]);
 
             if (($response->getStatusCode() !== 200) && (config('laravel-fmd-digital.error_email'))) {
-                Mail::raw($response->getBody(), function (Message $message) {
+                Mail::raw($response->getBody(), static function (Message $message): void {
                     $message->to(config('laravel-fmd-digital.error_email'))
                         ->subject('[F&MD Digital][' . config('app.url') . '] - Falha na integração - ' . now()->format('d/m/Y H:i:s'));
                 });
 
                 // IMPORTANTE: força falha do job → Laravel faz retry
-                throw new \Exception('Webhook retornou status: '.$response->getStatusCode());
+                throw new Exception('Webhook retornou status: ' . $response->getStatusCode());
             }
 
-        } catch (\Throwable $e) {
-            \Log::error('Erro no envio webhook FMD Digital', [
-                'error' => $e->getMessage(),
+        } catch (Throwable $throwable) {
+            Log::error('Erro no envio webhook FMD Digital', [
+                'error' => $throwable->getMessage(),
                 'data' => $this->data,
             ]);
 
-            throw $e; // <- ESSENCIAL para retry da fila
+            throw $throwable; // <- ESSENCIAL para retry da fila
         }
     }
 

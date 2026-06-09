@@ -1,16 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Agenciafmd\FmdDigital\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Override;
 
-class FmdDigitalServiceProvider extends ServiceProvider
+final class FmdDigitalServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
         //
     }
 
+    #[Override]
     public function register(): void
     {
         $this->registerConfigs();
